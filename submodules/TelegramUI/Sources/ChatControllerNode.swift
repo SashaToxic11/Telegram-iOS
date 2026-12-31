@@ -4576,12 +4576,17 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             return nil
         }
         
+        let entityInteraction = ChatEntityKeyboardInputNode.Interaction(chatControllerInteraction: self.controllerInteraction, panelInteraction: interfaceInteraction)
+        entityInteraction.openDrawing = { [weak self] in
+            self?.openEmojiDrawing()
+        }
+        
         let inputNode = ChatEntityKeyboardInputNode(
             context: self.context,
             currentInputData: inputMediaNodeData,
             updatedInputData: self.inputMediaNodeDataPromise.get(),
             defaultToEmojiTab: !self.chatPresentationInterfaceState.interfaceState.effectiveInputState.isEmpty || self.chatPresentationInterfaceState.interfaceState.forwardMessageIds != nil || self.openStickersBeginWithEmoji || self.chatPresentationInterfaceState.focusedPollAddOptionMessageId != nil,
-            interaction: ChatEntityKeyboardInputNode.Interaction(chatControllerInteraction: self.controllerInteraction, panelInteraction: interfaceInteraction),
+            interaction: entityInteraction,
             chatPeerId: peerId,
             stateContext: self.inputMediaNodeStateContext,
             displayBottomPanel: self.chatPresentationInterfaceState.focusedPollAddOptionMessageId == nil
@@ -4589,6 +4594,23 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.openStickersBeginWithEmoji = false
         
         return inputNode
+    }
+    
+    private func openEmojiDrawing() {
+        let drawing = EmojiDrawingController(insertEmoji: { [weak self] in
+            self?.interfaceInteraction?.insertText(NSAttributedString(string: "🥹"))
+        }, send: { [weak self] image in
+            guard let self, let data = image.jpegData(compressionQuality: 0.95) else {
+                return
+            }
+            let resource = LocalFileMediaResource(fileId: Int64.random(in: Int64.min ... Int64.max))
+            self.context.account.postbox.mediaBox.storeResourceData(resource.id, data: data)
+            let size = PixelDimensions(width: Int32(image.size.width * image.scale), height: Int32(image.size.height * image.scale))
+            let representation = TelegramMediaImageRepresentation(dimensions: size, resource: resource, progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)
+            let media = TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: Int64.random(in: Int64.min ... Int64.max)), representations: [representation], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+            self.controller?.sendMessages([.message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: media), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])])
+        })
+        self.context.sharedContext.applicationBindings.presentNativeController(drawing)
     }
     
     func loadInputPanels(theme: PresentationTheme, strings: PresentationStrings, fontSize: PresentationFontSize) {

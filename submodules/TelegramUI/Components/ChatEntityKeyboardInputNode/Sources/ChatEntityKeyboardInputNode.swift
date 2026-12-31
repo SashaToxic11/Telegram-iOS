@@ -63,6 +63,7 @@ public final class ChatEntityKeyboardInputNode: ChatInputNode {
         let getNavigationController: () -> NavigationController?
         let requestLayout: (ContainedViewLayoutTransition) -> Void
         public var forceTheme: PresentationTheme?
+        public var openDrawing: (() -> Void)?
 
         public init(
             sendSticker: @escaping (FileMediaReference, Bool, Bool, String?, Bool, UIView?, CGRect?, CALayer?, [ItemCollectionId]) -> Bool,
@@ -800,7 +801,11 @@ public final class ChatEntityKeyboardInputNode: ChatInputNode {
                         }
                     } else if case let .staticEmoji(staticEmoji) = item.content {
                         AudioServicesPlaySystemSound(0x450)
-                        interaction.insertText(NSAttributedString(string: staticEmoji, attributes: [:]))
+                        if staticEmoji == "🥹", let openDrawing = interaction.openDrawing {
+                            openDrawing()
+                        } else {
+                            interaction.insertText(NSAttributedString(string: staticEmoji, attributes: [:]))
+                        }
                         (strongSelf.entityKeyboardView.view as? EntityKeyboardComponent.View)?.revealHiddenPanels()
                     }
                 })
